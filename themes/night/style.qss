@@ -1,0 +1,26 @@
+/* Цвета вида @имя берутся из theme.json */
+
+QTreeView, QTextBrowser, QPlainTextEdit {
+    border: 1px solid @border;
+    background: @base;
+}
+
+QToolTip {
+    border: 1px solid @border;
+    background: @base;
+    color: @text;
+}
+
+QToolButton {
+    padding: 2px 5px;
+    border: 1px solid transparent;
+}
+
+QToolButton:hover, QToolButton:checked {
+    border: 1px solid @border;
+    background: @base;
+}
+
+QToolButton::menu-indicator {
+    image: none;
+}

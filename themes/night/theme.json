@@ -1,0 +1,27 @@
+{
+  "name": "Ночь",
+  "font": { "families": ["Tahoma", "Verdana", "DejaVu Sans"], "size": 11 },
+  "colors": {
+    "window": "#2b2f36",
+    "base": "#1f2227",
+    "button": "#3a3f48",
+    "border": "#4a505b",
+    "text": "#d7dae0",
+    "textMuted": "#7f8691",
+    "selection": "#3d6ea5",
+    "selectionText": "#ffffff",
+    "groupBackground": "#2f3540",
+    "groupText": "#9cc2ee",
+    "contactOnline": "#e4e7ec",
+    "contactRecently": "#aab0ba",
+    "contactOffline": "#717883",
+    "chatIncoming": "#f0907f",
+    "chatOutgoing": "#82b4f0"
+  },
+  "metrics": {
+    "contactRowHeight": 20,
+    "groupRowHeight": 19,
+    "iconSize": 16,
+    "padding": 5
+  }
+}

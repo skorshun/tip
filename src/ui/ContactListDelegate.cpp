@@ -1,0 +1,128 @@
+#include "ui/ContactListDelegate.h"
+
+#include "theme/ThemeManager.h"
+#include "ui/ContactListModel.h"
+
+#include <QPainter>
+
+namespace {
+
+QString statusColorKey(ContactStatus status)
+{
+    switch (status) {
+    case ContactStatus::Online:
+        return "contactOnline";
+    case ContactStatus::Recently:
+        return "contactRecently";
+    case ContactStatus::Offline:
+        break;
+    }
+    return "contactOffline";
+}
+
+// Треугольник слева от названия группы: вниз, если раскрыта, вправо, если свёрнута.
+QPolygonF groupArrow(QPointF center, bool isOpen)
+{
+    if (isOpen) {
+        return {{center + QPointF(-4, -2), center + QPointF(4, -2), center + QPointF(0, 3)}};
+    }
+    return {{center + QPointF(-2, -4), center + QPointF(3, 0), center + QPointF(-2, 4)}};
+}
+
+} // namespace
+
+ContactListDelegate::ContactListDelegate(const ThemeManager& themes, QObject* parent)
+    : QStyledItemDelegate(parent), m_themes(themes)
+{
+}
+
+QString ContactListDelegate::iconName(const Contact& contact)
+{
+    if (contact.unreadCount > 0) {
+        return "message";
+    }
+    switch (contact.status) {
+    case ContactStatus::Online:
+        return "status-online";
+    case ContactStatus::Recently:
+        return "status-recently";
+    case ContactStatus::Offline:
+        break;
+    }
+    return "status-offline";
+}
+
+void ContactListDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
+                                const QModelIndex& index) const
+{
+    painter->save();
+    if (index.data(ContactListModel::IsGroupRole).toBool()) {
+        paintGroup(painter, option, index);
+    } else {
+        paintContact(painter, option, index.data(ContactListModel::ContactRole).value<Contact>());
+    }
+    painter->restore();
+}
+
+QSize ContactListDelegate::sizeHint(const QStyleOptionViewItem& option,
+                                    const QModelIndex& index) const
+{
+    const bool isGroup = index.data(ContactListModel::IsGroupRole).toBool();
+    const int height = m_themes.current().metric(isGroup ? "groupRowHeight" : "contactRowHeight");
+    return {option.rect.width(), height};
+}
+
+void ContactListDelegate::paintGroup(QPainter* painter, const QStyleOptionViewItem& option,
+                                     const QModelIndex& index) const
+{
+    const Theme& theme = m_themes.current();
+    const int padding = theme.metric("padding");
+    const QRect row = option.rect;
+
+    painter->fillRect(row, theme.color("groupBackground"));
+
+    const bool isOpen = option.state.testFlag(QStyle::State_Open);
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(theme.color("groupText"));
+    painter->drawPolygon(
+        groupArrow(QPointF(row.left() + padding + 5, row.center().y() + 0.5), isOpen));
+
+    const QString title =
+        QStringLiteral("%1 (%2/%3)")
+            .arg(index.data().toString(), index.data(ContactListModel::OnlineCountRole).toString(),
+                 index.data(ContactListModel::TotalCountRole).toString());
+    QFont font = theme.font();
+    font.setBold(true);
+    painter->setFont(font);
+    painter->setPen(theme.color("groupText"));
+    painter->drawText(row.adjusted(padding * 2 + 10, 0, -padding, 0), Qt::AlignVCenter, title);
+}
+
+void ContactListDelegate::paintContact(QPainter* painter, const QStyleOptionViewItem& option,
+                                       const Contact& contact) const
+{
+    const Theme& theme = m_themes.current();
+    const int padding = theme.metric("padding");
+    const int iconSize = theme.metric("iconSize");
+    const QRect row = option.rect;
+
+    const bool isSelected = option.state.testFlag(QStyle::State_Selected);
+    if (isSelected) {
+        painter->fillRect(row, theme.color("selection"));
+    }
+
+    const QRect iconRect(row.left() + padding * 2, row.center().y() - iconSize / 2 + 1, iconSize,
+                         iconSize);
+    theme.icon(iconName(contact)).paint(painter, iconRect);
+
+    QFont font = theme.font();
+    font.setBold(contact.unreadCount > 0);
+    painter->setFont(font);
+    painter->setPen(theme.color(isSelected ? "selectionText" : statusColorKey(contact.status)));
+
+    const QRect textRect = row.adjusted(padding * 3 + iconSize, 0, -padding, 0);
+    const QString name =
+        QFontMetrics(font).elidedText(contact.name, Qt::ElideRight, textRect.width());
+    painter->drawText(textRect, Qt::AlignVCenter, name);
+}

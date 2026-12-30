@@ -1,0 +1,14 @@
+CLAUDE.local.md
+# Сборка
+/build/
+/cmake-build-*/
+CMakeUserPresets.json
+
+# Секреты: api_id и api_hash Telegram никогда не коммитим
+.env
+*.local.cmake
+
+# IDE и ОС
+.idea/
+.vscode/
+.DS_Store
