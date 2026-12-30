@@ -2,6 +2,7 @@
 
 #include "theme/ThemeManager.h"
 #include "ui/EmojiPicker.h"
+#include "ui/HistoryView.h"
 #include "ui/MessageFormatter.h"
 #include "ui/MessageInput.h"
 
@@ -11,7 +12,6 @@
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSplitter>
-#include <QTextBrowser>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -42,13 +42,11 @@ QString statusText(ContactStatus status)
 ChatTab::ChatTab(const Contact& contact, const ThemeManager& themes, QWidget* parent)
     : QWidget(parent), m_themes(themes), m_avatar(new QLabel), m_name(createReadOnlyField()),
       m_uin(createReadOnlyField()), m_status(createReadOnlyField()),
-      m_historyView(new QTextBrowser), m_counter(new QLabel("0")), m_emojiButton(new QToolButton),
-      m_clearButton(new QToolButton), m_emojiPicker(new EmojiPicker(this)),
-      m_input(new MessageInput), m_closeButton(new QPushButton("Закрыть")),
-      m_sendButton(new QPushButton("Отправить"))
+      m_historyView(new HistoryView(themes)), m_counter(new QLabel("0")),
+      m_emojiButton(new QToolButton), m_clearButton(new QToolButton),
+      m_emojiPicker(new EmojiPicker(themes, this)), m_input(new MessageInput),
+      m_closeButton(new QPushButton("Закрыть")), m_sendButton(new QPushButton("Отправить"))
 {
-    m_historyView->setOpenExternalLinks(true);
-
     auto* splitter = new QSplitter(Qt::Vertical);
     splitter->addWidget(m_historyView);
     splitter->addWidget(createInputArea());
@@ -184,15 +182,6 @@ void ChatTab::send()
 void ChatTab::renderAll()
 {
     m_historyView->clear();
-
-    // Иконки сообщений: в HTML они указаны по имени, а картинки берутся отсюда.
-    const QStringList iconNames = MessageFormatter::iconNames();
-    for (const QString& name : iconNames) {
-        const QPixmap pixmap =
-            m_themes.current().icon(name).pixmap(QSize(16, 16), devicePixelRatio());
-        m_historyView->document()->addResource(QTextDocument::ImageResource, QUrl(name), pixmap);
-    }
-
     for (const Message& message : std::as_const(m_messages)) {
         m_historyView->append(MessageFormatter::toHtml(message, m_themes.current()));
     }

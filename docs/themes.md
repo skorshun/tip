@@ -53,6 +53,7 @@ QTreeView { border: 1px solid @border; }
 | Заголовок списка | `caption-close`, `caption-pin`, `caption-minimize` |
 | Кнопки | `app`, `groups`, `group-new`, `about`, `smile`, `clear` |
 | Карточка контакта | `avatar` |
+| Смайлики | Папка `icons/smileys`, имена как в `themes/classic/icons/smileys` |
 
 ## Проверка
 

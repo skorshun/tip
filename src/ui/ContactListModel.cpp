@@ -34,14 +34,11 @@ void fillContactItem(QStandardItem* item, const Contact& contact)
 
 } // namespace
 
-ContactListModel::ContactListModel(QObject* parent) : QStandardItemModel(parent)
+ContactListModel::ContactListModel(const GroupStore& groups, QObject* parent)
+    : QStandardItemModel(parent), m_groups(groups)
 {
     setSortRole(SortRole);
-}
-
-void ContactListModel::setGroups(const QList<ContactGroup>& groups)
-{
-    m_groups = groups;
+    connect(&m_groups, &GroupStore::changed, this, &ContactListModel::rebuild);
     rebuild();
 }
 
@@ -87,7 +84,7 @@ void ContactListModel::rebuild()
     const bool isByStatus = m_grouping == Grouping::ByStatus;
     const QList<ContactGroup> groups =
         isByStatus ? QList<ContactGroup>{{onlineGroupId, "В сети"}, {offlineGroupId, "Не в сети"}}
-                   : m_groups;
+                   : m_groups.groups();
 
     for (const ContactGroup& group : groups) {
         QStandardItem* item = createGroupItem(group, isByStatus);
@@ -117,7 +114,7 @@ QStandardItem* ContactListModel::groupItemFor(const Contact& contact) const
         const bool isOnline = contact.status == ContactStatus::Online;
         return m_groupItems.value(isOnline ? onlineGroupId : offlineGroupId);
     }
-    return m_groupItems.value(contact.groupId, m_groupItems.value(generalGroupId));
+    return m_groupItems.value(m_groups.groupOf(contact.id));
 }
 
 void ContactListModel::refreshGroup(QStandardItem* group)
@@ -172,6 +169,6 @@ bool ContactListModel::dropMimeData(const QMimeData* data, Qt::DropAction action
     const QModelIndex group = parent.data(IsGroupRole).toBool() ? parent : parent.parent();
     emit contactDropped(data->data(contactMimeType).toLongLong(), group.data(GroupIdRole).toInt());
 
-    // Сами ничего не двигаем: контакт переедет, когда это подтвердит ChatService.
+    // Сами ничего не двигаем: контакт переедет, когда изменится GroupStore.
     return false;
 }

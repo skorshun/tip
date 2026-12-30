@@ -1,11 +1,7 @@
 #include "ui/MessageFormatter.h"
 
 #include "theme/Theme.h"
-
-QStringList MessageFormatter::iconNames()
-{
-    return {"message", "message-out"};
-}
+#include "ui/Smileys.h"
 
 QString MessageFormatter::toHtml(const Message& message, const Theme& theme)
 {
@@ -14,7 +10,7 @@ QString MessageFormatter::toHtml(const Message& message, const Theme& theme)
     const QString time = message.time.toLocalTime().toString("HH:mm:ss dd/MM/yyyy");
 
     // Текст пришёл от чужого человека. Экранируем его, иначе он сможет вставить в чат свой HTML.
-    QString text = message.text.toHtmlEscaped();
+    QString text = Smileys::toHtml(message.text.toHtmlEscaped());
     text.replace('\n', "<br>");
 
     return QStringLiteral("<img src=\"%1\" width=\"16\" height=\"16\" "

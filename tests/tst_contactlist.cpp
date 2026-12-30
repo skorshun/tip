@@ -1,16 +1,16 @@
-#include "core/FakeChatService.h"
 #include "ui/ContactFilterModel.h"
 #include "ui/ContactListModel.h"
 
 #include <QMimeData>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <memory>
 
 namespace {
 constexpr GroupId friends = 1;
-constexpr GroupId work = 2;
+constexpr GroupId work = 3;
 } // namespace
 
 class ContactListTest : public QObject
@@ -20,18 +20,20 @@ class ContactListTest : public QObject
 private slots:
     void onlineContactsGoFirst()
     {
-        ContactListModel model;
-        fill(model);
+        GroupStore groups(newFile());
+        ContactListModel model(groups);
+        fill(groups, model);
         QCOMPARE(names(model, 0), QStringList({"Борис", "Яна", "Антон"}));
     }
 
     void statusChangeMovesContactAndUpdatesCounter()
     {
-        ContactListModel model;
-        fill(model);
+        GroupStore groups(newFile());
+        ContactListModel model(groups);
+        fill(groups, model);
         QCOMPARE(title(model, 0), "Друзья - 2/3");
 
-        model.updateContact({1, "Антон", friends, ContactStatus::Online});
+        model.updateContact({1, "Антон", ContactStatus::Online});
 
         QCOMPARE(names(model, 0), QStringList({"Антон", "Борис", "Яна"}));
         QCOMPARE(title(model, 0), "Друзья - 3/3");
@@ -39,48 +41,52 @@ private slots:
 
     void contactMovesToAnotherGroup()
     {
-        ContactListModel model;
-        fill(model);
+        GroupStore groups(newFile());
+        ContactListModel model(groups);
+        fill(groups, model);
 
-        model.updateContact({2, "Яна", work, ContactStatus::Online});
+        groups.moveContact(2, work);
 
         QCOMPARE(names(model, 0), QStringList({"Борис", "Антон"}));
-        QCOMPARE(names(model, 1), QStringList({"Яна"}));
+        QCOMPARE(names(model, 2), QStringList({"Яна"}));
         QCOMPARE(title(model, 0), "Друзья - 1/2");
-        QCOMPARE(title(model, 1), "Работа - 1/1");
+        QCOMPARE(title(model, 2), "Работа - 1/1");
     }
 
     void contactsCanBeShownWithoutGroups()
     {
-        ContactListModel model;
-        fill(model);
+        GroupStore groups(newFile());
+        ContactListModel model(groups);
+        fill(groups, model);
         model.setGrouping(ContactListModel::Grouping::ByStatus);
         QCOMPARE(title(model, 0), "В сети - 2");
         QCOMPARE(names(model, 1), QStringList({"Антон"}));
 
-        model.updateContact({3, "Борис", friends, ContactStatus::Offline});
+        model.updateContact({3, "Борис", ContactStatus::Offline});
         QCOMPARE(title(model, 0), "В сети - 1");
         QCOMPARE(names(model, 1), QStringList({"Антон", "Борис"}));
     }
 
     void hiddenOfflineContactReturnsWithNewMessage()
     {
-        ContactListModel model;
-        fill(model);
+        GroupStore groups(newFile());
+        ContactListModel model(groups);
+        fill(groups, model);
         ContactFilterModel filter;
         filter.setSourceModel(&model);
 
         filter.setHideOffline(true);
         QCOMPARE(names(filter, 0), QStringList({"Борис", "Яна"}));
 
-        model.updateContact({1, "Антон", friends, ContactStatus::Offline, 1});
+        model.updateContact({1, "Антон", ContactStatus::Offline, 1});
         QCOMPARE(names(filter, 0), QStringList({"Борис", "Яна", "Антон"}));
     }
 
     void emptyOfflineHeaderIsHidden()
     {
-        ContactListModel model;
-        fill(model);
+        GroupStore groups(newFile());
+        ContactListModel model(groups);
+        fill(groups, model);
         model.setGrouping(ContactListModel::Grouping::ByStatus);
         ContactFilterModel filter;
         filter.setSourceModel(&model);
@@ -88,62 +94,95 @@ private slots:
         filter.setHideOffline(true);
         QCOMPARE(filter.rowCount(), 1);
 
-        model.updateContact({1, "Антон", friends, ContactStatus::Offline, 1});
+        model.updateContact({1, "Антон", ContactStatus::Offline, 1});
         QCOMPARE(filter.rowCount(), 2);
     }
 
     void droppedContactAsksToMove()
     {
-        ContactListModel model;
-        fill(model);
+        GroupStore groups(newFile());
+        ContactListModel model(groups);
+        fill(groups, model);
         const QSignalSpy dropped(&model, &ContactListModel::contactDropped);
 
         const QModelIndex boris = model.index(0, 0, model.index(0, 0));
         const std::unique_ptr<QMimeData> data(model.mimeData({boris}));
-        model.dropMimeData(data.get(), Qt::CopyAction, -1, -1, model.index(1, 0));
+        model.dropMimeData(data.get(), Qt::CopyAction, -1, -1, model.index(2, 0));
 
         QCOMPARE(dropped.count(), 1);
         QCOMPARE(dropped.first().at(0).toLongLong(), 3);
         QCOMPARE(dropped.first().at(1).toInt(), work);
     }
 
-    void removedGroupGivesContactsToGeneral()
+    void groupsSurviveRestart()
     {
-        FakeChatService service;
-        QSignalSpy groups(&service, &ChatService::groupsChanged);
-        const QSignalSpy contacts(&service, &ChatService::contactChanged);
-
-        service.createGroup("  Одноклассники ");
-        const auto created = groups.takeFirst().first().value<QList<ContactGroup>>().first();
-        QCOMPARE(created.name, "Одноклассники");
-
-        service.moveContact(100200301, created.id);
-        QCOMPARE(contacts.last().first().value<Contact>().groupId, created.id);
-
-        service.removeGroup(created.id);
-        QCOMPARE(contacts.last().first().value<Contact>().groupId, generalGroupId);
-        for (const auto& group : groups.takeFirst().first().value<QList<ContactGroup>>()) {
-            QVERIFY(group.id != created.id);
+        const QString file = newFile();
+        {
+            GroupStore groups(file);
+            groups.createGroup("  Одноклассники ");
+            groups.moveContact(7, groups.groups().first().id);
+            groups.renameGroup(work, "Завод");
         }
+
+        GroupStore groups(file);
+        QCOMPARE(groups.groups().size(), 5);
+        QCOMPARE(groups.groups().first().name, "Одноклассники");
+        QCOMPARE(groups.groupOf(7), groups.groups().first().id);
+        QCOMPARE(groups.groups().at(3).name, "Завод");
+
+        // Номер новой группы не должен совпасть со старым.
+        groups.createGroup("Дача");
+        QVERIFY(groups.groups().at(0).id != groups.groups().at(1).id);
     }
 
-    void generalGroupCannotBeRemoved()
+    void removedGroupGivesContactsToGeneral()
     {
-        FakeChatService service;
-        const QSignalSpy groups(&service, &ChatService::groupsChanged);
-        service.removeGroup(generalGroupId);
-        service.renameGroup(generalGroupId, "Другое");
-        QCOMPARE(groups.count(), 0);
+        GroupStore groups(newFile());
+        groups.moveContact(7, friends);
+        groups.removeGroup(friends);
+        QCOMPARE(groups.groupOf(7), generalGroupId);
+        QCOMPARE(groups.groups().size(), 3);
+    }
+
+    void generalGroupCannotBeChanged()
+    {
+        GroupStore groups(newFile());
+        const QSignalSpy changed(&groups, &GroupStore::changed);
+        groups.removeGroup(generalGroupId);
+        groups.renameGroup(generalGroupId, "Другое");
+        QCOMPARE(changed.count(), 0);
+    }
+
+    void brokenFileIsKept()
+    {
+        const QString path = newFile();
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("{ это не json");
+        file.close();
+
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression("файл испорчен"));
+        const GroupStore groups(path);
+        QCOMPARE(groups.groups().size(), 4);
+        QVERIFY(QFile::exists(path + ".broken"));
     }
 
 private:
-    static void fill(ContactListModel& model)
+    // Каждому тесту свой файл, чтобы они не мешали друг другу.
+    QString newFile()
     {
-        model.setGroups({{friends, "Друзья"}, {work, "Работа"}, {generalGroupId, "Общие"}});
+        return m_directory.filePath(QStringLiteral("groups-%1.json").arg(++m_fileNumber));
+    }
+
+    static void fill(GroupStore& groups, ContactListModel& model)
+    {
+        for (const ContactId id : {1, 2, 3}) {
+            groups.moveContact(id, friends);
+        }
         model.setContacts({
-            {1, "Антон", friends, ContactStatus::Offline},
-            {2, "Яна", friends, ContactStatus::Online},
-            {3, "Борис", friends, ContactStatus::Online},
+            {1, "Антон", ContactStatus::Offline},
+            {2, "Яна", ContactStatus::Online},
+            {3, "Борис", ContactStatus::Online},
         });
     }
 
@@ -162,6 +201,9 @@ private:
         }
         return result;
     }
+
+    QTemporaryDir m_directory;
+    int m_fileNumber = 0;
 };
 
 QTEST_MAIN(ContactListTest)

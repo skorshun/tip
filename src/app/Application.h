@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/FakeChatService.h"
+#include "core/GroupStore.h"
 #include "theme/ThemeManager.h"
 #include "ui/ChatWindow.h"
 #include "ui/ContactListWindow.h"
@@ -20,6 +21,7 @@ private:
     // Порядок важен: окна пользуются сервисом и темами, поэтому создаются после них.
     ThemeManager m_themes;
     FakeChatService m_service;
+    GroupStore m_groups;
     ContactListWindow m_contactList;
     ChatWindow m_chatWindow;
 };

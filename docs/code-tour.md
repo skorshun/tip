@@ -4,13 +4,15 @@
 
 1. `src/core/Contact.h`, `Message.h` — данные, просто структуры.
 2. `src/core/ChatService.h` — что программа умеет просить и о чём ей сообщают. Главный файл.
-3. `src/app/Application.cpp` — как части соединяются.
-4. `src/ui/ContactListWindow.cpp` — обычное окно Qt.
-5. `src/ui/ContactListModel.cpp` и `ContactListDelegate.cpp` — данные списка и их рисование.
-6. `src/ui/ChatWindow.cpp`, `ChatTab.cpp` — вкладки и переписка.
-7. `src/ui/CaptionBar.cpp`, `EmojiPicker.cpp` — маленькие самостоятельные виджеты, хороший пример для своего первого.
-8. `src/theme/Theme.cpp` — тема из JSON.
-9. `src/core/FakeChatService.cpp` — игрушечный Telegram.
+3. `src/core/GroupStore.cpp` — группы контактов и запись в файл. Хороший пример законченного маленького класса.
+4. `src/app/Application.cpp` — как части соединяются.
+5. `src/ui/ContactListWindow.cpp` — обычное окно Qt.
+6. `src/ui/ContactListModel.cpp` и `ContactListDelegate.cpp` — данные списка и их рисование.
+7. `src/ui/ChatWindow.cpp`, `ChatTab.cpp` — вкладки и переписка.
+8. `src/ui/Smileys.cpp`, `HistoryView.cpp` — смайлики в сообщениях.
+9. `src/ui/CaptionBar.cpp`, `EmojiPicker.cpp` — маленькие самостоятельные виджеты, хороший пример для своего первого.
+10. `src/theme/Theme.cpp` — тема из JSON.
+11. `src/core/FakeChatService.cpp` — игрушечный Telegram.
 
 ## Словарь для тех, кто пришёл из PHP и React
 

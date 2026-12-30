@@ -7,6 +7,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTimer>
 
 int main(int argc, char* argv[])
@@ -20,7 +21,12 @@ int main(int argc, char* argv[])
     const QDir output(app.arguments().value(1, "."));
     ThemeManager themes;
     FakeChatService service;
-    ContactListWindow contactList(service, themes);
+    const QTemporaryDir data;
+    GroupStore groups(data.filePath("groups.json"));
+    for (const ContactId id : {100200301, 100200302, 100200303, 100200304}) {
+        groups.moveContact(id, 1);
+    }
+    ContactListWindow contactList(service, groups, themes);
     ChatWindow chatWindow(service, themes);
 
     QObject::connect(&service, &ChatService::contactsLoaded, &chatWindow,
