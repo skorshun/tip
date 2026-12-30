@@ -1,0 +1,31 @@
+# Линтер C++. Включены только группы проверок, которые ловят настоящие ошибки
+# и учат хорошему C++. Объяснение каждой: https://clang.llvm.org/extra/clang-tidy/checks/list.html
+#
+# Отключены намеренно (строки с минусом):
+#   easily-swappable-parameters  ругается почти на любую функцию с двумя похожими параметрами
+#   enum-size                    советует экономить три байта ценой читаемости
+#   NewDeleteLeaks               не понимает, что объектом владеет родитель Qt;
+#                                настоящие утечки ищут AddressSanitizer и leaks
+Checks: >
+  -*,
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  concurrency-*,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-pro-type-member-init,
+  cppcoreguidelines-slicing,
+  cppcoreguidelines-virtual-class-destructor,
+  misc-unused-*,
+  modernize-use-nullptr,
+  modernize-use-override,
+  performance-*,
+  readability-container-size-empty,
+  readability-else-after-return,
+  readability-misleading-indentation,
+  readability-redundant-*,
+  -bugprone-easily-swappable-parameters,
+  -performance-enum-size,
+  -clang-analyzer-cplusplus.NewDeleteLeaks
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/tip/src/.*'

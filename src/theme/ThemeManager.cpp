@@ -6,8 +6,8 @@
 #include <QStandardPaths>
 
 namespace {
-const QString settingsKey = QStringLiteral("theme");
-const QString defaultTheme = QStringLiteral("classic");
+constexpr auto settingsKey = "theme";
+constexpr auto defaultTheme = "classic";
 } // namespace
 
 ThemeManager::ThemeManager(QObject* parent) : QObject(parent)
@@ -20,7 +20,7 @@ ThemeManager::ThemeManager(QObject* parent) : QObject(parent)
 void ThemeManager::restoreSavedTheme()
 {
     const QString savedId = QSettings().value(settingsKey, defaultTheme).toString();
-    setTheme(m_themes.contains(savedId) ? savedId : defaultTheme);
+    setTheme(m_themes.contains(savedId) ? savedId : QString(defaultTheme));
 }
 
 void ThemeManager::setTheme(const QString& id)

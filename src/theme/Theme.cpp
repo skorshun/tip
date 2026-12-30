@@ -10,7 +10,7 @@
 namespace {
 
 // Если в скине нет какой-то иконки, берём её из классической темы.
-const QString fallbackDirectory = QStringLiteral(":/themes/classic");
+constexpr auto fallbackDirectory = ":/themes/classic";
 
 // В style.qss можно писать @имяЦвета вместо самого цвета: значение берётся из theme.json.
 QString insertColors(QString styleSheet, const Theme& theme)

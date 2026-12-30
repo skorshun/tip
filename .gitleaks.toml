@@ -1,0 +1,10 @@
+# Поиск секретов: стандартный набор правил и одно своё для ключей Telegram.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "telegram-api-hash"
+description = "api_hash приложения Telegram"
+regex = '''(?i)api_?hash[^0-9a-z]{1,20}([0-9a-f]{32})\b'''
+secretGroup = 1
+keywords = ["api_hash", "apihash"]

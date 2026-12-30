@@ -11,3 +11,4 @@ ADR (Architecture Decision Record) — короткая запись о том, 
 | [0005](0005-tabs-and-text-history.md) | Одно окно с вкладками, история текстом | Принято |
 | [0006](0006-private-chats-first.md) | Сначала только личные чаты | Принято |
 | [0007](0007-plugins-later.md) | Плагины позже и на JavaScript | Предварительно |
+| [0008](0008-quality-tools.md) | Инструменты проверки кода | Принято |

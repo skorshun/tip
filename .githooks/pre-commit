@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Быстрые проверки перед коммитом: формат кода и случайно попавшие секреты.
+source "$(git rev-parse --show-toplevel)/scripts/lib.sh"
+
+files=$(git diff --cached --name-only --diff-filter=ACM -- '*.cpp' '*.h')
+if [ -n "$files" ]; then
+    need clang-format
+    echo "$files" | xargs clang-format --dry-run -Werror \
+        || { echo "Исправить: scripts/format.sh, затем снова git add"; exit 1; }
+fi
+
+need gitleaks
+gitleaks git --staged --no-banner --redact --log-level error \
+    || { echo "Похоже на секрет в коммите. Убери его из файла."; exit 1; }

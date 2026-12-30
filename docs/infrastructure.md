@@ -14,8 +14,10 @@
 ### macOS
 
 ```bash
-brew install cmake ninja qtbase qtsvg clang-format
+brew install cmake ninja qtbase qtsvg
 ```
+
+Инструменты проверки кода ставятся отдельно: [quality.md](quality.md).
 
 ### Windows и Linux
 
@@ -34,7 +36,8 @@ cmake --preset debug -DCMAKE_PREFIX_PATH=/путь/к/Qt/6.12.x/<компиля�
 | Настроить | `cmake --preset debug` |
 | Собрать | `cmake --build --preset debug` |
 | Проверить | `ctest --preset debug` |
-| Отформатировать | `clang-format -i src/*/*.cpp src/*/*.h tests/*.cpp tools/*.cpp` |
+| Отформатировать | `scripts/format.sh` |
+| Проверить всё перед push | `scripts/check.sh` |
 
 В CLion достаточно открыть папку и включить пресет `debug`.
 
@@ -42,7 +45,7 @@ cmake --preset debug -DCMAKE_PREFIX_PATH=/путь/к/Qt/6.12.x/<компиля�
 
 ## CI
 
-`.github/workflows/build.yml` собирает `release` и запускает тесты.
+`.github/workflows/build.yml` собирает `release` и запускает тесты. Рядом с ним идёт задача «качество», а CodeQL работает отдельно в фоне: [quality.md](quality.md).
 
 | Когда | Где | Ждать? |
 |---|---|---|

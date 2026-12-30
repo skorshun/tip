@@ -36,7 +36,8 @@ int main(int argc, char* argv[])
 
     // К этому моменту контакты и история уже загружены.
     QTimer::singleShot(1500, &app, [&] {
-        for (const QString& id : themes.themes().keys()) {
+        const QStringList ids = themes.themes().keys();
+        for (const QString& id : ids) {
             themes.setTheme(id);
             QApplication::processEvents();
             contactList.grab().save(output.filePath(id + "-contacts.png"));
