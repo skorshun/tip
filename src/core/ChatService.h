@@ -30,14 +30,8 @@ public:
     virtual void sendMessage(ContactId contactId, const QString& text) = 0;
     virtual void markAsRead(ContactId contactId) = 0;
 
-    virtual void createGroup(const QString& name) = 0;
-    virtual void renameGroup(GroupId groupId, const QString& name) = 0;
-    virtual void removeGroup(GroupId groupId) = 0; // контакты переедут в общую группу
-    virtual void moveContact(ContactId contactId, GroupId groupId) = 0;
-
 signals:
     void connectionStateChanged(ConnectionState state);
-    void groupsChanged(const QList<ContactGroup>& groups);
     void contactsLoaded(const QList<Contact>& contacts);
     void contactChanged(const Contact& contact);
     void historyLoaded(ContactId contactId, const QList<Message>& messages);

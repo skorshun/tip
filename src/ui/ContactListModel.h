@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/Contact.h"
+#include "core/GroupStore.h"
 
 #include <QHash>
 #include <QMap>
@@ -28,15 +28,13 @@ public:
         SortRole,
     };
 
-    explicit ContactListModel(QObject* parent = nullptr);
+    explicit ContactListModel(const GroupStore& groups, QObject* parent = nullptr);
 
-    void setGroups(const QList<ContactGroup>& groups);
     void setContacts(const QList<Contact>& contacts);
     void updateContact(const Contact& contact);
 
     void setGrouping(Grouping grouping);
     Grouping grouping() const { return m_grouping; }
-    const QList<ContactGroup>& groups() const { return m_groups; }
 
     // Перетаскивание контакта мышью в другую группу.
     QStringList mimeTypes() const override;
@@ -55,8 +53,8 @@ private:
     QStandardItem* groupItemFor(const Contact& contact) const;
     void refreshGroup(QStandardItem* group);
 
+    const GroupStore& m_groups;
     Grouping m_grouping = Grouping::ByGroup;
-    QList<ContactGroup> m_groups;
     QMap<ContactId, Contact> m_contacts;
 
     // Самими строками владеет модель, здесь только указатели для быстрого поиска.

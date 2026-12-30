@@ -32,11 +32,12 @@ QToolButton* createToolButton(const QString& toolTip, bool isCheckable = false)
 
 } // namespace
 
-ContactListWindow::ContactListWindow(ChatService& service, ThemeManager& themes, QWidget* parent)
+ContactListWindow::ContactListWindow(ChatService& service, GroupStore& groups, ThemeManager& themes,
+                                     QWidget* parent)
     // Рамку и заголовок рисуем сами, поэтому на всех ОС окно выглядит одинаково.
     : QWidget(parent, Qt::Window | Qt::FramelessWindowHint | Qt::WindowMinimizeButtonHint),
-      m_service(service), m_themes(themes), m_caption(new CaptionBar(themes)),
-      m_view(new QTreeView),
+      m_service(service), m_groups(groups), m_themes(themes), m_model(groups),
+      m_caption(new CaptionBar(themes)), m_view(new QTreeView),
       m_hideOfflineButton(createToolButton("Скрыть тех, кто не в сети", true)),
       m_showGroupsButton(createToolButton("Показывать группы", true)),
       m_newGroupButton(createToolButton("Создать группу")),
@@ -147,7 +148,7 @@ void ContactListWindow::setUpView()
     m_view->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_view->setContextMenuPolicy(Qt::CustomContextMenu);
 
-    // CopyAction: при MoveAction список сам удалил бы строку, не дожидаясь ответа ядра.
+    // CopyAction: при MoveAction список сам удалил бы строку, не дожидаясь GroupStore.
     m_view->setDragDropMode(QAbstractItemView::DragDrop);
     m_view->setDefaultDropAction(Qt::CopyAction);
 
@@ -167,10 +168,12 @@ void ContactListWindow::connectService()
 {
     connect(&m_service, &ChatService::connectionStateChanged, this,
             &ContactListWindow::setConnectionState);
-    connect(&m_service, &ChatService::groupsChanged, &m_model, &ContactListModel::setGroups);
     connect(&m_service, &ChatService::contactsLoaded, &m_model, &ContactListModel::setContacts);
     connect(&m_service, &ChatService::contactChanged, &m_model, &ContactListModel::updateContact);
-    connect(&m_model, &ContactListModel::contactDropped, &m_service, &ChatService::moveContact);
+
+    // QueuedConnection: список перестроится, только когда закончится само перетаскивание.
+    connect(&m_model, &ContactListModel::contactDropped, &m_groups, &GroupStore::moveContact,
+            Qt::QueuedConnection);
 }
 
 void ContactListWindow::restoreSettings()
@@ -305,11 +308,11 @@ void ContactListWindow::addContactActions(QMenu& menu, const Contact& contact)
                    [contact] { QApplication::clipboard()->setText(QString::number(contact.id)); });
 
     QMenu* moveMenu = menu.addMenu("Переместить в группу");
-    for (const ContactGroup& group : m_model.groups()) {
+    for (const ContactGroup& group : m_groups.groups()) {
         QAction* action = moveMenu->addAction(group.name, this, [this, contact, id = group.id] {
-            m_service.moveContact(contact.id, id);
+            m_groups.moveContact(contact.id, id);
         });
-        action->setEnabled(group.id != contact.groupId);
+        action->setEnabled(group.id != m_groups.groupOf(contact.id));
     }
 }
 
@@ -323,7 +326,7 @@ void ContactListWindow::addGroupActions(QMenu& menu, GroupId groupId, const QStr
         const QString newName = QInputDialog::getText(
             this, "Группа", "Новое название:", QLineEdit::Normal, name, &accepted);
         if (accepted) {
-            m_service.renameGroup(groupId, newName);
+            m_groups.renameGroup(groupId, newName);
         }
     });
     menu.addAction("Удалить", this, [this, groupId, name] {
@@ -332,7 +335,7 @@ void ContactListWindow::addGroupActions(QMenu& menu, GroupId groupId, const QStr
             QStringLiteral("Удалить группу «%1»?\nКонтакты останутся и переедут в общую группу.")
                 .arg(name));
         if (answer == QMessageBox::Yes) {
-            m_service.removeGroup(groupId);
+            m_groups.removeGroup(groupId);
         }
     });
 }
@@ -343,7 +346,7 @@ void ContactListWindow::askNewGroup()
     const QString name = QInputDialog::getText(
         this, "Группа", "Название новой группы:", QLineEdit::Normal, QString(), &accepted);
     if (accepted) {
-        m_service.createGroup(name);
+        m_groups.createGroup(name);
     }
 }
 

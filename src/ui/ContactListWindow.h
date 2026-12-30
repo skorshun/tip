@@ -20,7 +20,8 @@ class ContactListWindow : public QWidget
     Q_OBJECT
 
 public:
-    ContactListWindow(ChatService& service, ThemeManager& themes, QWidget* parent = nullptr);
+    ContactListWindow(ChatService& service, GroupStore& groups, ThemeManager& themes,
+                      QWidget* parent = nullptr);
 
 signals:
     void contactActivated(const Contact& contact);
@@ -52,6 +53,7 @@ private:
     void applyTheme();
 
     ChatService& m_service;
+    GroupStore& m_groups;
     ThemeManager& m_themes;
     ContactListModel m_model;
     ContactFilterModel m_filter;

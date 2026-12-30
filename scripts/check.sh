@@ -2,13 +2,20 @@
 # Все проверки одной командой. Запускать перед push.
 source "$(dirname "$0")/lib.sh"
 
+logs=$(mktemp -d)
+trap 'rm -r "$logs"' EXIT
+
 for preset in debug release; do
     [ -f build/$preset/CMakeCache.txt ] || cmake --preset $preset >/dev/null
     echo "Сборка ${preset}…"
-    cmake --build --preset $preset | grep -E 'warning|error|FAILED' && exit 1
+    # Без свежей сборки дальше идти нельзя: тесты проверили бы старую программу.
+    if ! cmake --build --preset $preset > "$logs/build" 2>&1 || grep -q 'warning:' "$logs/build"; then
+        cat "$logs/build"
+        echo "✗ сборка ${preset}"
+        exit 1
+    fi
 done
 
-logs=$(mktemp -d)
 names=()
 pids=()
 run() { # run <название> <команда...>
@@ -41,5 +48,4 @@ for i in "${!pids[@]}"; do
         cat "$logs/$i"
     fi
 done
-rm -r "$logs"
 exit $failed

@@ -6,11 +6,11 @@
 #include <QWidget>
 
 class EmojiPicker;
+class HistoryView;
 class MessageInput;
 class QLabel;
 class QLineEdit;
 class QPushButton;
-class QTextBrowser;
 class QToolButton;
 class ThemeManager;
 
@@ -51,7 +51,7 @@ private:
     QLineEdit* m_name;
     QLineEdit* m_uin;
     QLineEdit* m_status;
-    QTextBrowser* m_historyView;
+    HistoryView* m_historyView;
     QLabel* m_counter;
     QToolButton* m_emojiButton;
     QToolButton* m_clearButton;

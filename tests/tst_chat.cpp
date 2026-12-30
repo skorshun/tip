@@ -1,9 +1,13 @@
 #include "core/FakeChatService.h"
 #include "theme/ThemeManager.h"
 #include "ui/ChatTab.h"
+#include "ui/HistoryView.h"
 #include "ui/MessageFormatter.h"
 #include "ui/MessageInput.h"
+#include "ui/Smileys.h"
 
+#include <QApplication>
+#include <QClipboard>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
@@ -29,6 +33,61 @@ private slots:
             MessageFormatter::toHtml(message(1, "<img src=x> %1\nпривет"), themes.current());
         QVERIFY(!html.contains("<img src=x>"));
         QVERIFY(html.contains("&lt;img src=x&gt; %1<br>привет"));
+    }
+
+    void smileysBecomeImages()
+    {
+        const QString image = "smileys/smile";
+        QVERIFY(Smileys::toHtml("привет 🙂").contains(image));
+        QVERIFY(Smileys::toHtml("привет :)").contains(image));
+        QVERIFY(Smileys::toHtml("❤️").contains("smileys/heart"));
+        QVERIFY(Smileys::toHtml("❤").contains("smileys/heart"));
+    }
+
+    void otherTextIsNotTouched_data()
+    {
+        QTest::addColumn<QString>("text");
+        QTest::newRow("ссылка") << "http://a.b/:)x";
+        QTest::newRow("код") << "f(a:D)";
+        QTest::newRow("составной эмодзи") << "❤️‍🔥";
+        QTest::newRow("цвет кожи") << "👍🏽";
+        QTest::newRow("чужой эмодзи") << "🦄";
+    }
+
+    void otherTextIsNotTouched()
+    {
+        QFETCH(const QString, text);
+        QCOMPARE(Smileys::toHtml(text), text);
+    }
+
+    void everySmileyHasPicture()
+    {
+        for (const Smiley& smiley : Smileys::all()) {
+            const QString file = ":/themes/classic/icons/" + Smileys::iconName(smiley) + ".svg";
+            QVERIFY2(QFile::exists(file), qPrintable(file));
+        }
+    }
+
+    void copiedSmileyIsEmojiAgain()
+    {
+        const ThemeManager themes;
+        ChatTab tab({1, "Лёха"}, themes);
+        tab.addMessage(message(1, "го гулять 🔥"));
+
+        auto* view = tab.findChild<QTextBrowser*>();
+        view->selectAll();
+        view->copy();
+        QVERIFY(QApplication::clipboard()->text().endsWith("го гулять 🔥"));
+    }
+
+    void historyLoadsNoForeignImages()
+    {
+        const ThemeManager themes;
+        HistoryView view(themes);
+        QVERIFY(view.loadResource(QTextDocument::ImageResource, QUrl("message")).isValid());
+        QVERIFY(
+            !view.loadResource(QTextDocument::ImageResource, QUrl("file:///etc/hosts")).isValid());
+        QVERIFY(!view.loadResource(QTextDocument::ImageResource, QUrl("../secret")).isValid());
     }
 
     void historyIsOrderedAndHasNoDuplicates()

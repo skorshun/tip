@@ -4,6 +4,8 @@ add_library(tip_core STATIC
     core/Contact.h
     core/FakeChatService.cpp
     core/FakeChatService.h
+    core/GroupStore.cpp
+    core/GroupStore.h
     core/Message.h
 )
 target_include_directories(tip_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -31,10 +33,14 @@ add_library(tip_ui STATIC
     ui/ContactListWindow.h
     ui/EmojiPicker.cpp
     ui/EmojiPicker.h
+    ui/HistoryView.cpp
+    ui/HistoryView.h
     ui/MessageFormatter.cpp
     ui/MessageFormatter.h
     ui/MessageInput.cpp
     ui/MessageInput.h
+    ui/Smileys.cpp
+    ui/Smileys.h
 )
 target_link_libraries(tip_ui PUBLIC tip_core Qt6::Widgets Qt6::Svg)
 
