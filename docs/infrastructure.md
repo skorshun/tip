@@ -13,11 +13,13 @@
 
 ### macOS
 
+Нужны Xcode Command Line Tools (`xcode-select --install`) и [Homebrew](https://brew.sh). Остальное делает одна команда:
+
 ```bash
-brew install cmake ninja qtbase qtsvg
+scripts/setup.sh
 ```
 
-Инструменты проверки кода ставятся отдельно: [quality.md](quality.md).
+Она ставит зависимости из `Brewfile`, включает проверки при коммите, собирает проект и запускает тесты. Её можно запускать повторно, уже установленное она не обновляет.
 
 ### Windows и Linux
 
@@ -38,10 +40,31 @@ cmake --preset debug -DCMAKE_PREFIX_PATH=/путь/к/Qt/6.12.x/<компиля�
 | Проверить | `ctest --preset debug` |
 | Отформатировать | `scripts/format.sh` |
 | Проверить всё перед push | `scripts/check.sh` |
+| Проверить под Linux | `scripts/check-linux.sh` |
 
 В CLion достаточно открыть папку и включить пресет `debug`.
 
 Пресет `debug` собирается с AddressSanitizer: он сразу показывает место ошибки памяти, но сильно увеличивает расход памяти. Измерять её нужно в `release`.
+
+## Docker: проверка под Linux
+
+`scripts/check-linux.sh` повторяет на своём компьютере обе Linux-задачи из CI: сборку GCC с тестами и задачу «качество». Нужен запущенный Docker Desktop.
+
+```mermaid
+flowchart LR
+    code["Код проекта, только чтение"] --> container
+    subgraph container["Контейнер tip-linux: Ubuntu 24.04, Qt 6.12"]
+        copy[Рабочая копия] --> gcc["GCC, release, тесты"]
+        copy --> clang["Clang, debug, утечки, линтер"]
+    end
+    container <--> volume["Том tip-linux-build: сборка между запусками"]
+```
+
+- Первый запуск долгий: собирается образ с Qt. Дальше быстро.
+- Для разработки Docker не нужен: TIP — программа с окнами, запускаем её прямо на Mac. Почему так: [ADR 0009](adr/0009-native-dev-docker-for-linux.md).
+- Версии Qt и `aqtinstall` указаны и в `docker/linux.Dockerfile`, и в `.github/workflows/build.yml`. Меняем вместе.
+- На Mac с Apple Silicon контейнер работает на ARM, а CI — на x86. Поэтому CI остаётся последним словом.
+- Удалить всё: `docker image rm tip-linux && docker volume rm tip-linux-build`.
 
 ## CI
 

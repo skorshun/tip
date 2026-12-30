@@ -25,24 +25,18 @@
 
 ## Сборка
 
-Нужны Qt 6.12, CMake 3.25, Ninja и компилятор с поддержкой C++20. На macOS:
+На macOS с установленным [Homebrew](https://brew.sh):
 
 ```bash
-brew install cmake ninja qtbase qtsvg
 git clone https://github.com/skorshun/tip.git
 cd tip
-cmake --preset debug
-cmake --build --preset debug
+scripts/setup.sh
 open build/debug/src/tip.app
 ```
 
-Тесты:
+`setup.sh` сам ставит зависимости, собирает проект и запускает тесты. Проверить всё перед push: `scripts/check.sh`.
 
-```bash
-ctest --preset debug
-```
-
-Пока проверено только на macOS. Как собрать на Windows и Linux: [docs/infrastructure.md](docs/infrastructure.md).
+CI собирает TIP и на Windows с Linux, но в работе там его ещё не пробовали. Как собрать: [docs/infrastructure.md](docs/infrastructure.md).
 
 ## Документация
 

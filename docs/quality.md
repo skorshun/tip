@@ -11,11 +11,10 @@ scripts/check.sh
 ## Установка (один раз)
 
 ```bash
-brew install llvm clazy clang-format gitleaks actionlint
-git config core.hooksPath .githooks
+scripts/setup.sh
 ```
 
-Вторая команда включает проверки при каждом коммите. Git не включает их сам после `git clone`.
+Скрипт ставит инструменты и включает проверки при каждом коммите. Git не включает их сам после `git clone`.
 
 ## Что чем проверяем
 
@@ -41,6 +40,7 @@ git config core.hooksPath .githooks
 |---|---|
 | `git commit` | Формат изменённых файлов, секреты, заголовок коммита |
 | Перед push | `scripts/check.sh`, вручную |
+| Меняли сборку, зависимости или потоки | `scripts/check-linux.sh`, вручную |
 | Pull request | Сборка на Linux и Windows, отдельно задача «качество»: формат, `clang-tidy`, тесты с AddressSanitizer и поиском утечек |
 | После слияния и по понедельникам | CodeQL, в фоне |
 | Раз в месяц | Dependabot |
