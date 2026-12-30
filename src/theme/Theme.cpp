@@ -9,7 +9,7 @@
 
 namespace {
 
-// Если в скине нет какой-то иконки, берём её из классической темы.
+// Если в скине нет стиля или какой-то иконки, берём их из классической темы.
 constexpr auto fallbackDirectory = ":/themes/classic";
 
 // В style.qss можно писать @имяЦвета вместо самого цвета: значение берётся из theme.json.
@@ -63,7 +63,11 @@ std::optional<Theme> Theme::load(const QString& directory)
     theme.m_font.setFamilies(font["families"].toVariant().toStringList());
     theme.m_font.setPixelSize(font["size"].toInt(12));
 
-    QFile styleFile(directory + "/style.qss");
+    QString stylePath = directory + "/style.qss";
+    if (!QFile::exists(stylePath)) {
+        stylePath = QString(fallbackDirectory) + "/style.qss";
+    }
+    QFile styleFile(stylePath);
     if (styleFile.open(QIODevice::ReadOnly)) {
         theme.m_styleSheet = insertColors(QString::fromUtf8(styleFile.readAll()), theme);
     }

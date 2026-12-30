@@ -1,26 +1,81 @@
 /* Цвета вида @имя берутся из theme.json */
 
+/* Окно со списком контактов рисует рамку само */
+#contactListWindow {
+    border: 1px solid @captionEnd;
+    background: @window;
+}
+
+CaptionBar {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @captionStart, stop:1 @captionEnd);
+}
+
+CaptionBar QLabel {
+    color: @captionText;
+    font-weight: bold;
+}
+
+/* Списки и текст: белый слева, голубой справа */
 QTreeView, QTextBrowser, QPlainTextEdit {
+    border: 1px solid @border;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 @base, stop:1 @baseEnd);
+}
+
+QLineEdit, #counter, #avatar {
     border: 1px solid @border;
     background: @base;
 }
 
-QToolTip {
-    border: 1px solid @border;
-    background: @base;
-    color: @text;
+QLineEdit {
+    padding: 1px 3px;
+}
+
+#counter {
+    min-width: 34px;
+    padding: 1px;
 }
 
 QToolButton {
-    padding: 2px 5px;
+    padding: 2px;
     border: 1px solid transparent;
+    border-radius: 2px;
 }
 
-QToolButton:hover, QToolButton:checked {
+QToolButton:hover {
     border: 1px solid @border;
     background: @base;
+}
+
+QToolButton:checked {
+    border: 1px solid @border;
+    background: @selectionEnd;
 }
 
 QToolButton::menu-indicator {
     image: none;
+}
+
+QPushButton, #menuButton, #statePanel {
+    border: 1px solid @border;
+    border-radius: 3px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @base, stop:1 @button);
+}
+
+QPushButton {
+    min-width: 76px;
+    padding: 4px 8px;
+}
+
+QPushButton:hover, #menuButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @selection, stop:1 @selectionEnd);
+}
+
+QPushButton:pressed, #menuButton:pressed {
+    background: @selectionEnd;
+}
+
+QToolTip, EmojiPicker {
+    border: 1px solid @border;
+    background: @base;
+    color: @text;
 }

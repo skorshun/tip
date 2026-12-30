@@ -13,3 +13,4 @@ ADR (Architecture Decision Record) — короткая запись о том, 
 | [0007](0007-plugins-later.md) | Плагины позже и на JavaScript | Предварительно |
 | [0008](0008-quality-tools.md) | Инструменты проверки кода | Принято |
 | [0009](0009-native-dev-docker-for-linux.md) | Разработка на Mac напрямую, Docker для проверки Linux | Принято |
+| [0010](0010-classic-look-and-groups.md) | Классический вид и свои группы контактов | Принято |

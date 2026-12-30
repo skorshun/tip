@@ -8,8 +8,9 @@
 4. `src/ui/ContactListWindow.cpp` — обычное окно Qt.
 5. `src/ui/ContactListModel.cpp` и `ContactListDelegate.cpp` — данные списка и их рисование.
 6. `src/ui/ChatWindow.cpp`, `ChatTab.cpp` — вкладки и переписка.
-7. `src/theme/Theme.cpp` — тема из JSON.
-8. `src/core/FakeChatService.cpp` — игрушечный Telegram.
+7. `src/ui/CaptionBar.cpp`, `EmojiPicker.cpp` — маленькие самостоятельные виджеты, хороший пример для своего первого.
+8. `src/theme/Theme.cpp` — тема из JSON.
+9. `src/core/FakeChatService.cpp` — игрушечный Telegram.
 
 ## Словарь для тех, кто пришёл из PHP и React
 

@@ -1,108 +1,112 @@
 #include "ui/ContactListWindow.h"
 
 #include "theme/ThemeManager.h"
+#include "ui/CaptionBar.h"
 #include "ui/ContactListDelegate.h"
 
 #include <QActionGroup>
+#include <QApplication>
+#include <QClipboard>
 #include <QCloseEvent>
-#include <QCoreApplication>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
 #include <QSettings>
 #include <QShortcut>
+#include <QSizeGrip>
 #include <QToolButton>
 #include <QTreeView>
 #include <QVBoxLayout>
 
-ContactListWindow::ContactListWindow(ThemeManager& themes, QWidget* parent)
-    : QWidget(parent), m_themes(themes), m_view(new QTreeView), m_menuButton(new QToolButton),
-      m_hideOfflineButton(new QToolButton), m_stateLabel(new QLabel)
+namespace {
+
+QToolButton* createToolButton(const QString& toolTip, bool isCheckable = false)
 {
+    auto* button = new QToolButton;
+    button->setToolTip(toolTip);
+    button->setCheckable(isCheckable);
+    return button;
+}
+
+} // namespace
+
+ContactListWindow::ContactListWindow(ChatService& service, ThemeManager& themes, QWidget* parent)
+    // Рамку и заголовок рисуем сами, поэтому на всех ОС окно выглядит одинаково.
+    : QWidget(parent, Qt::Window | Qt::FramelessWindowHint | Qt::WindowMinimizeButtonHint),
+      m_service(service), m_themes(themes), m_caption(new CaptionBar(themes)),
+      m_view(new QTreeView),
+      m_hideOfflineButton(createToolButton("Скрыть тех, кто не в сети", true)),
+      m_showGroupsButton(createToolButton("Показывать группы", true)),
+      m_newGroupButton(createToolButton("Создать группу")),
+      m_aboutButton(createToolButton("О программе")),
+      m_menuButton(createToolButton("Главное меню")), m_stateIcon(new QLabel),
+      m_stateText(new QLabel)
+{
+    setObjectName("contactListWindow");
+    setAttribute(Qt::WA_StyledBackground); // иначе рамка из style.qss не нарисуется
     setWindowTitle("TIP");
+    m_caption->setTitle("TIP");
 
-    m_filter.setSourceModel(&m_model);
-    m_view->setModel(&m_filter);
-    m_view->setItemDelegate(new ContactListDelegate(m_themes, m_view));
-    m_view->setHeaderHidden(true);
-    m_view->setIndentation(0);
-    m_view->setRootIsDecorated(false);
-    m_view->setExpandsOnDoubleClick(false);
-    m_view->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setUpView();
 
-    m_menuButton->setText("TIP");
+    m_menuButton->setObjectName("menuButton");
     m_menuButton->setMenu(createMainMenu());
     m_menuButton->setPopupMode(QToolButton::InstantPopup);
+    m_menuButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
-    m_hideOfflineButton->setCheckable(true);
-    m_hideOfflineButton->setToolTip("Скрыть тех, кто не в сети");
+    auto* statePanel = new QFrame;
+    statePanel->setObjectName("statePanel");
+    auto* stateLayout = new QHBoxLayout(statePanel);
+    stateLayout->setContentsMargins(4, 2, 4, 2);
+    stateLayout->addStretch();
+    stateLayout->addWidget(m_stateIcon);
+    stateLayout->addWidget(m_stateText);
+    stateLayout->addStretch();
 
-    auto* buttons = new QHBoxLayout;
-    buttons->setSpacing(2);
-    buttons->addWidget(m_menuButton);
-    buttons->addWidget(m_hideOfflineButton);
-    buttons->addStretch();
-    buttons->addWidget(m_stateLabel);
+    // За уголок справа внизу окно меняет размер.
+    auto* bottomRow = new QHBoxLayout;
+    bottomRow->setSpacing(2);
+    bottomRow->addWidget(statePanel, 1);
+    bottomRow->addWidget(new QSizeGrip(this), 0, Qt::AlignBottom);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(3, 3, 3, 3);
-    layout->setSpacing(3);
-    layout->addWidget(m_view);
-    layout->addLayout(buttons);
+    layout->setSpacing(2);
+    layout->addWidget(m_caption);
+    layout->addWidget(createToolBar());
+    layout->addWidget(m_view, 1);
+    layout->addWidget(m_menuButton);
+    layout->addLayout(bottomRow);
 
-    // Группа раскрывается одним щелчком, чат открывается двойным щелчком или Enter.
-    connect(m_view, &QTreeView::clicked, this, [this](const QModelIndex& index) {
-        if (index.data(ContactListModel::IsGroupRole).toBool()) {
-            m_view->setExpanded(index, !m_view->isExpanded(index));
-        }
-    });
-    connect(m_view, &QTreeView::doubleClicked, this, &ContactListWindow::activateIndex);
-    connect(new QShortcut(Qt::Key_Return, m_view), &QShortcut::activated, this,
-            [this] { activateIndex(m_view->currentIndex()); });
-
+    connect(m_caption, &CaptionBar::closeClicked, this, &QWidget::close);
+    connect(m_caption, &CaptionBar::minimizeClicked, this, &QWidget::showMinimized);
+    connect(m_caption, &CaptionBar::pinToggled, this, &ContactListWindow::setPinned);
     connect(m_hideOfflineButton, &QToolButton::toggled, this, &ContactListWindow::setHideOffline);
+    connect(m_showGroupsButton, &QToolButton::toggled, this, &ContactListWindow::setShowGroups);
+    connect(m_newGroupButton, &QToolButton::clicked, this, &ContactListWindow::askNewGroup);
+    connect(m_aboutButton, &QToolButton::clicked, this, &ContactListWindow::showAbout);
     connect(&m_themes, &ThemeManager::themeChanged, this, &ContactListWindow::applyTheme);
+    connectService();
 
-    resize(210, 520);
-    const QSettings settings;
-    restoreGeometry(settings.value("contactList/geometry").toByteArray());
-    m_hideOfflineButton->setChecked(settings.value("contactList/hideOffline").toBool());
     setConnectionState(ConnectionState::Offline);
+    restoreSettings();
     applyTheme();
 }
 
-void ContactListWindow::setContacts(const QList<Contact>& contacts)
+QWidget* ContactListWindow::createToolBar()
 {
-    m_model.setContacts(contacts);
-    m_view->expandAll();
-}
-
-void ContactListWindow::updateContact(const Contact& contact)
-{
-    m_model.updateContact(contact);
-}
-
-void ContactListWindow::setConnectionState(ConnectionState state)
-{
-    switch (state) {
-    case ConnectionState::Offline:
-        m_stateLabel->setText("Не в сети");
-        break;
-    case ConnectionState::Connecting:
-        m_stateLabel->setText("Подключение…");
-        break;
-    case ConnectionState::Online:
-        m_stateLabel->setText("В сети");
-        break;
-    }
-}
-
-void ContactListWindow::closeEvent(QCloseEvent* event)
-{
-    QSettings().setValue("contactList/geometry", saveGeometry());
-    event->accept();
-    emit closed();
+    auto* toolBar = new QWidget;
+    auto* layout = new QHBoxLayout(toolBar);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(1);
+    layout->addWidget(m_hideOfflineButton);
+    layout->addWidget(m_showGroupsButton);
+    layout->addWidget(m_newGroupButton);
+    layout->addWidget(m_aboutButton);
+    layout->addStretch();
+    return toolBar;
 }
 
 QMenu* ContactListWindow::createMainMenu()
@@ -121,18 +125,125 @@ QMenu* ContactListWindow::createMainMenu()
                 [this, id = it.key()] { m_themes.setTheme(id); });
     }
 
-    // NoRole: иначе macOS унесёт эти пункты в системное меню.
-    QAction* about = menu->addAction("О программе", this, [this] {
-        QMessageBox::about(this, "TIP",
-                           "TIP " + QCoreApplication::applicationVersion() +
-                               "\nTelegram Internet Pager\n\nНеофициальный клиент Telegram.");
-    });
-    about->setMenuRole(QAction::NoRole);
-
+    menu->addAction("Создать группу…", this, &ContactListWindow::askNewGroup);
     menu->addSeparator();
-    QAction* quit = menu->addAction("Выход", this, &QWidget::close);
-    quit->setMenuRole(QAction::NoRole);
+
+    // NoRole: иначе macOS унесёт эти пункты в системное меню.
+    menu->addAction("О программе", this, &ContactListWindow::showAbout)
+        ->setMenuRole(QAction::NoRole);
+    menu->addAction("Выход", this, &QWidget::close)->setMenuRole(QAction::NoRole);
     return menu;
+}
+
+void ContactListWindow::setUpView()
+{
+    m_filter.setSourceModel(&m_model);
+    m_view->setModel(&m_filter);
+    m_view->setItemDelegate(new ContactListDelegate(m_themes, m_view));
+    m_view->setHeaderHidden(true);
+    m_view->setIndentation(0);
+    m_view->setRootIsDecorated(false);
+    m_view->setExpandsOnDoubleClick(false);
+    m_view->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_view->setContextMenuPolicy(Qt::CustomContextMenu);
+
+    // CopyAction: при MoveAction список сам удалил бы строку, не дожидаясь ответа ядра.
+    m_view->setDragDropMode(QAbstractItemView::DragDrop);
+    m_view->setDefaultDropAction(Qt::CopyAction);
+
+    // Группа раскрывается одним щелчком, чат открывается двойным щелчком или Enter.
+    connect(m_view, &QTreeView::clicked, this, &ContactListWindow::toggleGroup);
+    connect(m_view, &QTreeView::doubleClicked, this, &ContactListWindow::activateIndex);
+    connect(new QShortcut(Qt::Key_Return, m_view), &QShortcut::activated, this,
+            [this] { activateIndex(m_view->currentIndex()); });
+    connect(m_view, &QWidget::customContextMenuRequested, this,
+            &ContactListWindow::showContextMenu);
+
+    // Новые строки Qt показывает свёрнутыми, поэтому раскрываем их сами.
+    connect(&m_filter, &QAbstractItemModel::rowsInserted, this, &ContactListWindow::expandGroups);
+}
+
+void ContactListWindow::connectService()
+{
+    connect(&m_service, &ChatService::connectionStateChanged, this,
+            &ContactListWindow::setConnectionState);
+    connect(&m_service, &ChatService::groupsChanged, &m_model, &ContactListModel::setGroups);
+    connect(&m_service, &ChatService::contactsLoaded, &m_model, &ContactListModel::setContacts);
+    connect(&m_service, &ChatService::contactChanged, &m_model, &ContactListModel::updateContact);
+    connect(&m_model, &ContactListModel::contactDropped, &m_service, &ChatService::moveContact);
+}
+
+void ContactListWindow::restoreSettings()
+{
+    resize(220, 560);
+    const QSettings settings;
+    restoreGeometry(settings.value("contactList/geometry").toByteArray());
+    m_hideOfflineButton->setChecked(settings.value("contactList/hideOffline").toBool());
+    m_showGroupsButton->setChecked(settings.value("contactList/showGroups", true).toBool());
+    m_caption->setPinned(settings.value("contactList/pinned").toBool());
+
+    const QVariantList collapsed = settings.value("contactList/collapsedGroups").toList();
+    for (const QVariant& id : collapsed) {
+        m_collapsedGroups.insert(id.toInt());
+    }
+}
+
+void ContactListWindow::closeEvent(QCloseEvent* event)
+{
+    QVariantList collapsed;
+    for (const GroupId id : std::as_const(m_collapsedGroups)) {
+        collapsed.append(id);
+    }
+    QSettings settings;
+    settings.setValue("contactList/geometry", saveGeometry());
+    settings.setValue("contactList/collapsedGroups", collapsed);
+    event->accept();
+    emit closed();
+}
+
+void ContactListWindow::setConnectionState(ConnectionState state)
+{
+    m_state = state;
+    QString icon;
+    switch (state) {
+    case ConnectionState::Offline:
+        m_stateText->setText("Не в сети");
+        icon = "status-offline";
+        break;
+    case ConnectionState::Connecting:
+        m_stateText->setText("Подключение…");
+        icon = "status-recently";
+        break;
+    case ConnectionState::Online:
+        m_stateText->setText("В сети");
+        icon = "status-online";
+        break;
+    }
+    m_stateIcon->setPixmap(m_themes.current().icon(icon).pixmap(QSize(16, 16), devicePixelRatio()));
+}
+
+void ContactListWindow::setPinned(bool pinned)
+{
+    // Смена этого флага прячет окно, поэтому показываем его снова.
+    const bool wasVisible = isVisible();
+    setWindowFlag(Qt::WindowStaysOnTopHint, pinned);
+    if (wasVisible) {
+        show();
+    }
+    QSettings().setValue("contactList/pinned", pinned);
+}
+
+void ContactListWindow::setHideOffline(bool hide)
+{
+    m_filter.setHideOffline(hide);
+    QSettings().setValue("contactList/hideOffline", hide);
+}
+
+void ContactListWindow::setShowGroups(bool show)
+{
+    m_model.setGrouping(show ? ContactListModel::Grouping::ByGroup
+                             : ContactListModel::Grouping::ByStatus);
+    QSettings().setValue("contactList/showGroups", show);
 }
 
 void ContactListWindow::activateIndex(const QModelIndex& index)
@@ -142,17 +253,115 @@ void ContactListWindow::activateIndex(const QModelIndex& index)
     }
 }
 
-void ContactListWindow::setHideOffline(bool hide)
+void ContactListWindow::toggleGroup(const QModelIndex& index)
 {
-    m_filter.setHideOffline(hide);
-    QSettings().setValue("contactList/hideOffline", hide);
+    if (!index.data(ContactListModel::IsGroupRole).toBool()) {
+        return;
+    }
+    const GroupId id = index.data(ContactListModel::GroupIdRole).toInt();
+    if (m_view->isExpanded(index)) {
+        m_collapsedGroups.insert(id);
+    } else {
+        m_collapsedGroups.remove(id);
+    }
+    expandGroups();
+}
+
+void ContactListWindow::expandGroups()
+{
+    for (int row = 0; row < m_filter.rowCount(); ++row) {
+        const QModelIndex group = m_filter.index(row, 0);
+        const GroupId id = group.data(ContactListModel::GroupIdRole).toInt();
+        m_view->setExpanded(group, !m_collapsedGroups.contains(id));
+    }
+}
+
+void ContactListWindow::showContextMenu(QPoint position)
+{
+    const QModelIndex index = m_view->indexAt(position);
+    QMenu menu;
+
+    if (index.data(ContactListModel::IsGroupRole).toBool()) {
+        if (!index.data(ContactListModel::ByStatusRole).toBool()) {
+            addGroupActions(menu, index.data(ContactListModel::GroupIdRole).toInt(),
+                            index.data().toString());
+        }
+    } else if (index.isValid()) {
+        addContactActions(menu, index.data(ContactListModel::ContactRole).value<Contact>());
+    }
+
+    if (!menu.isEmpty()) {
+        menu.addSeparator();
+    }
+    menu.addAction("Создать группу…", this, &ContactListWindow::askNewGroup);
+    menu.exec(m_view->viewport()->mapToGlobal(position));
+}
+
+void ContactListWindow::addContactActions(QMenu& menu, const Contact& contact)
+{
+    menu.addAction("Отправить сообщение", this,
+                   [this, contact] { emit contactActivated(contact); });
+    menu.addAction("Скопировать UIN", this,
+                   [contact] { QApplication::clipboard()->setText(QString::number(contact.id)); });
+
+    QMenu* moveMenu = menu.addMenu("Переместить в группу");
+    for (const ContactGroup& group : m_model.groups()) {
+        QAction* action = moveMenu->addAction(group.name, this, [this, contact, id = group.id] {
+            m_service.moveContact(contact.id, id);
+        });
+        action->setEnabled(group.id != contact.groupId);
+    }
+}
+
+void ContactListWindow::addGroupActions(QMenu& menu, GroupId groupId, const QString& name)
+{
+    if (groupId == generalGroupId) {
+        return; // общую группу нельзя ни переименовать, ни удалить
+    }
+    menu.addAction("Переименовать…", this, [this, groupId, name] {
+        bool accepted = false;
+        const QString newName = QInputDialog::getText(
+            this, "Группа", "Новое название:", QLineEdit::Normal, name, &accepted);
+        if (accepted) {
+            m_service.renameGroup(groupId, newName);
+        }
+    });
+    menu.addAction("Удалить", this, [this, groupId, name] {
+        const auto answer = QMessageBox::question(
+            this, "Группа",
+            QStringLiteral("Удалить группу «%1»?\nКонтакты останутся и переедут в общую группу.")
+                .arg(name));
+        if (answer == QMessageBox::Yes) {
+            m_service.removeGroup(groupId);
+        }
+    });
+}
+
+void ContactListWindow::askNewGroup()
+{
+    bool accepted = false;
+    const QString name = QInputDialog::getText(
+        this, "Группа", "Название новой группы:", QLineEdit::Normal, QString(), &accepted);
+    if (accepted) {
+        m_service.createGroup(name);
+    }
+}
+
+void ContactListWindow::showAbout()
+{
+    QMessageBox::about(this, "TIP",
+                       "TIP " + QCoreApplication::applicationVersion() +
+                           "\nTelegram Internet Pager\n\nНеофициальный клиент Telegram.");
 }
 
 void ContactListWindow::applyTheme()
 {
     const Theme& theme = m_themes.current();
+    m_hideOfflineButton->setIcon(theme.icon("status-online"));
+    m_showGroupsButton->setIcon(theme.icon("groups"));
+    m_newGroupButton->setIcon(theme.icon("group-new"));
+    m_aboutButton->setIcon(theme.icon("about"));
     m_menuButton->setIcon(theme.icon("app"));
-    m_menuButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_hideOfflineButton->setIcon(theme.icon("status-offline"));
+    setConnectionState(m_state);
     m_view->doItemsLayout(); // высота строк в новой теме может быть другой
 }

@@ -2,6 +2,12 @@
 
 #include "ui/ContactListModel.h"
 
+ContactFilterModel::ContactFilterModel(QObject* parent) : QSortFilterProxyModel(parent)
+{
+    // Группа видна и тогда, когда подходит хотя бы один контакт внутри неё.
+    setRecursiveFilteringEnabled(true);
+}
+
 void ContactFilterModel::setHideOffline(bool hide)
 {
     beginFilterChange();
@@ -11,9 +17,14 @@ void ContactFilterModel::setHideOffline(bool hide)
 
 bool ContactFilterModel::filterAcceptsRow(int row, const QModelIndex& parent) const
 {
-    const QModelIndex index = sourceModel()->index(row, 0, parent);
-    if (!m_hideOffline || index.data(ContactListModel::IsGroupRole).toBool()) {
+    if (!m_hideOffline) {
         return true;
+    }
+
+    const QModelIndex index = sourceModel()->index(row, 0, parent);
+    if (index.data(ContactListModel::IsGroupRole).toBool()) {
+        // Свои группы видны всегда, а пустой заголовок «Не в сети» не нужен.
+        return !index.data(ContactListModel::ByStatusRole).toBool();
     }
 
     // Непрочитанное сообщение не должно потеряться, даже если человек уже ушёл.

@@ -6,8 +6,10 @@
 my-theme/
 ├── theme.json    обязателен
 ├── style.qss     необязателен
-└── icons/        необязательна: чего нет, берётся из «Классики»
+└── icons/        необязательна
 ```
+
+Чего нет, берётся из «Классики». Тема «Ночь», например, состоит из одного `theme.json`.
 
 ## Куда положить
 
@@ -29,7 +31,7 @@ my-theme/
 |---|---|
 | `name` | Название в меню |
 | `font` | `families` (первый найденный шрифт) и `size` в пикселях |
-| `colors` | Цвета окон, списка и чата |
+| `colors` | Цвета окон, списка и чата. Пары `base`/`baseEnd`, `selection`/`selectionEnd`, `captionStart`/`captionEnd` — начало и конец градиента |
 | `metrics` | `contactRowHeight`, `groupRowHeight`, `iconSize`, `padding` в пикселях |
 
 ## style.qss
@@ -42,7 +44,15 @@ QTreeView { border: 1px solid @border; }
 
 ## Иконки
 
-Формат SVG: `app`, `message`, `status-online`, `status-recently`, `status-offline`.
+Формат SVG.
+
+| Где | Имена |
+|---|---|
+| Статусы | `status-online`, `status-recently`, `status-offline` |
+| Сообщения | `message` (входящее), `message-out` (своё) |
+| Заголовок списка | `caption-close`, `caption-pin`, `caption-minimize` |
+| Кнопки | `app`, `groups`, `group-new`, `about`, `smile`, `clear` |
+| Карточка контакта | `avatar` |
 
 ## Проверка
 

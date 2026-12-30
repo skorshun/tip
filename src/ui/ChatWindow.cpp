@@ -7,6 +7,7 @@
 #include <QEvent>
 #include <QSettings>
 #include <QShortcut>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -16,6 +17,7 @@ ChatWindow::ChatWindow(ChatService& service, ThemeManager& themes, QWidget* pare
     m_tabWidget->setTabsClosable(true);
     m_tabWidget->setMovable(true);
     m_tabWidget->setDocumentMode(true);
+    m_tabWidget->tabBar()->setDrawBase(false); // без чёрной линии под вкладками
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -36,7 +38,7 @@ ChatWindow::ChatWindow(ChatService& service, ThemeManager& themes, QWidget* pare
             });
     connect(&m_themes, &ThemeManager::themeChanged, this, &ChatWindow::updateAllTabs);
 
-    resize(460, 400);
+    resize(500, 440);
     restoreGeometry(QSettings().value("chatWindow/geometry").toByteArray());
 }
 
@@ -47,6 +49,8 @@ void ChatWindow::openChat(const Contact& contact)
         tab = new ChatTab(contact, m_themes);
         m_tabs.insert(contact.id, tab);
         connect(tab, &ChatTab::sendRequested, &m_service, &ChatService::sendMessage);
+        connect(tab, &ChatTab::closeRequested, this,
+                [this, tab] { closeTab(m_tabWidget->indexOf(tab)); });
         m_tabWidget->addTab(tab, QString());
         updateTab(tab);
         m_service.requestHistory(contact.id);
@@ -108,7 +112,7 @@ void ChatWindow::closeTab(int index)
 void ChatWindow::showCurrentTab()
 {
     if (ChatTab* tab = currentTab()) {
-        setWindowTitle(tab->contact().name);
+        setWindowTitle(tab->contact().name + " - Окно сообщений");
         tab->focusInput();
         markCurrentAsRead();
     }
