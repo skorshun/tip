@@ -78,23 +78,32 @@ void ContactListDelegate::paintGroup(QPainter* painter, const QStyleOptionViewIt
     const Theme& theme = m_themes.current();
     const int padding = theme.metric("padding");
     const QRect row = option.rect;
+    const QString title = index.data(ContactListModel::TitleRole).toString();
 
-    painter->fillRect(row, theme.color("groupBackground"));
+    QFont font = theme.font();
+    font.setBold(true);
+    painter->setFont(font);
+
+    // «В сети - 9»: по центру, с линиями по бокам.
+    if (index.data(ContactListModel::ByStatusRole).toBool()) {
+        const int textWidth = QFontMetrics(font).horizontalAdvance(title) + padding * 2;
+        const int lineWidth = (row.width() - textWidth) / 2 - padding;
+        const int y = row.center().y() + 1;
+        painter->setPen(theme.color("border"));
+        painter->drawLine(row.left() + padding, y, row.left() + padding + lineWidth, y);
+        painter->drawLine(row.right() - padding - lineWidth, y, row.right() - padding, y);
+        painter->setPen(theme.color("groupText"));
+        painter->drawText(row, Qt::AlignCenter, title);
+        return;
+    }
 
     const bool isOpen = option.state.testFlag(QStyle::State_Open);
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(Qt::NoPen);
-    painter->setBrush(theme.color("groupText"));
+    painter->setBrush(theme.color("groupArrow"));
     painter->drawPolygon(
         groupArrow(QPointF(row.left() + padding + 5, row.center().y() + 0.5), isOpen));
 
-    const QString title =
-        QStringLiteral("%1 (%2/%3)")
-            .arg(index.data().toString(), index.data(ContactListModel::OnlineCountRole).toString(),
-                 index.data(ContactListModel::TotalCountRole).toString());
-    QFont font = theme.font();
-    font.setBold(true);
-    painter->setFont(font);
     painter->setPen(theme.color("groupText"));
     painter->drawText(row.adjusted(padding * 2 + 10, 0, -padding, 0), Qt::AlignVCenter, title);
 }
@@ -109,7 +118,10 @@ void ContactListDelegate::paintContact(QPainter* painter, const QStyleOptionView
 
     const bool isSelected = option.state.testFlag(QStyle::State_Selected);
     if (isSelected) {
-        painter->fillRect(row, theme.color("selection"));
+        QLinearGradient gradient(row.topLeft(), row.bottomLeft());
+        gradient.setColorAt(0, theme.color("selection"));
+        gradient.setColorAt(1, theme.color("selectionEnd"));
+        painter->fillRect(row, gradient);
     }
 
     const QRect iconRect(row.left() + padding * 2, row.center().y() - iconSize / 2 + 1, iconSize,

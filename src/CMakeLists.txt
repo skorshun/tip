@@ -15,6 +15,8 @@ add_library(tip_ui STATIC
     theme/Theme.h
     theme/ThemeManager.cpp
     theme/ThemeManager.h
+    ui/CaptionBar.cpp
+    ui/CaptionBar.h
     ui/ChatTab.cpp
     ui/ChatTab.h
     ui/ChatWindow.cpp
@@ -27,6 +29,8 @@ add_library(tip_ui STATIC
     ui/ContactListModel.h
     ui/ContactListWindow.cpp
     ui/ContactListWindow.h
+    ui/EmojiPicker.cpp
+    ui/EmojiPicker.h
     ui/MessageFormatter.cpp
     ui/MessageFormatter.h
     ui/MessageInput.cpp

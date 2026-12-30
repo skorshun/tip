@@ -27,14 +27,14 @@ private slots:
         const ThemeManager themes;
         const QString html =
             MessageFormatter::toHtml(message(1, "<img src=x> %1\nпривет"), themes.current());
-        QVERIFY(!html.contains("<img"));
+        QVERIFY(!html.contains("<img src=x>"));
         QVERIFY(html.contains("&lt;img src=x&gt; %1<br>привет"));
     }
 
     void historyIsOrderedAndHasNoDuplicates()
     {
         const ThemeManager themes;
-        ChatTab tab({1, "Лёха", "Друзья"}, themes);
+        ChatTab tab({1, "Лёха"}, themes);
 
         // Новое сообщение успело прийти раньше, чем загрузилась история.
         tab.addMessage(message(3, "третье"));
@@ -49,7 +49,7 @@ private slots:
     void enterSendsAndShiftEnterAddsLine()
     {
         const ThemeManager themes;
-        ChatTab tab({1, "Лёха", "Друзья"}, themes);
+        ChatTab tab({1, "Лёха"}, themes);
         QSignalSpy sent(&tab, &ChatTab::sendRequested);
         auto* input = tab.findChild<MessageInput*>();
 

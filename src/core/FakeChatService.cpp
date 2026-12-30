@@ -2,22 +2,29 @@
 
 #include <QRandomGenerator>
 
+#include <algorithm>
 #include <chrono>
 
 using namespace std::chrono_literals;
 
 FakeChatService::FakeChatService(QObject* parent) : ChatService(parent)
 {
-    addContact({100200301, "Лёха", "Друзья", ContactStatus::Online});
-    addContact({100200302, "Marina_85", "Друзья", ContactStatus::Online});
-    addContact({100200303, "Димон", "Друзья", ContactStatus::Recently});
-    addContact({100200304, "~Kot~", "Друзья", ContactStatus::Offline});
-    addContact({100200305, "Настя", "Друзья", ContactStatus::Offline});
-    addContact({100200306, "Игорь (админ)", "Работа", ContactStatus::Online});
-    addContact({100200307, "Ольга Петровна", "Работа", ContactStatus::Recently});
-    addContact({100200308, "Сисадмин", "Работа", ContactStatus::Offline});
-    addContact({100200309, "Мама", "Семья", ContactStatus::Online});
-    addContact({100200310, "Брат", "Семья", ContactStatus::Offline});
+    const GroupId friends = m_nextGroupId++;
+    const GroupId work = m_nextGroupId++;
+    const GroupId family = m_nextGroupId++;
+    m_groups = {
+        {friends, "Друзья"}, {work, "Работа"}, {family, "Семья"}, {generalGroupId, "Общие"}};
+
+    addContact({100200301, "Лёха", friends, ContactStatus::Online});
+    addContact({100200302, "Marina_85", friends, ContactStatus::Online});
+    addContact({100200303, "Димон", friends, ContactStatus::Recently});
+    addContact({100200304, "~Kot~", friends, ContactStatus::Offline});
+    addContact({100200305, "Настя", friends, ContactStatus::Offline});
+    addContact({100200306, "Игорь (админ)", work, ContactStatus::Online});
+    addContact({100200307, "Ольга Петровна", work, ContactStatus::Recently});
+    addContact({100200308, "Сисадмин", work, ContactStatus::Offline});
+    addContact({100200309, "Мама", family, ContactStatus::Online});
+    addContact({100200310, "Брат", family, ContactStatus::Offline});
 
     const QDateTime now = QDateTime::currentDateTime();
     addMessage(100200301, "Здарова! Ты в сети?", false, now.addSecs(-600));
@@ -35,6 +42,7 @@ void FakeChatService::start()
     // Небольшая пауза, как будто мы и правда подключаемся.
     QTimer::singleShot(500ms, this, [this] {
         emit connectionStateChanged(ConnectionState::Online);
+        emit groupsChanged(m_groups);
         emit contactsLoaded(m_contacts.values());
         m_statusTimer.start(8s);
     });
@@ -64,6 +72,57 @@ void FakeChatService::markAsRead(ContactId contactId)
     }
 
     contact->unreadCount = 0;
+    emit contactChanged(*contact);
+}
+
+void FakeChatService::createGroup(const QString& name)
+{
+    if (name.trimmed().isEmpty()) {
+        return;
+    }
+    m_groups.prepend({m_nextGroupId++, name.trimmed()});
+    emit groupsChanged(m_groups);
+}
+
+void FakeChatService::renameGroup(GroupId groupId, const QString& name)
+{
+    if (groupId == generalGroupId || name.trimmed().isEmpty()) {
+        return;
+    }
+    for (ContactGroup& group : m_groups) {
+        if (group.id == groupId) {
+            group.name = name.trimmed();
+        }
+    }
+    emit groupsChanged(m_groups);
+}
+
+void FakeChatService::removeGroup(GroupId groupId)
+{
+    if (groupId == generalGroupId) {
+        return;
+    }
+    // Сначала переселяем контакты, чтобы никто не остался в несуществующей группе.
+    const QList<ContactId> ids = m_contacts.keys();
+    for (const ContactId id : ids) {
+        if (m_contacts[id].groupId == groupId) {
+            moveContact(id, generalGroupId);
+        }
+    }
+    m_groups.removeIf([groupId](const ContactGroup& group) { return group.id == groupId; });
+    emit groupsChanged(m_groups);
+}
+
+void FakeChatService::moveContact(ContactId contactId, GroupId groupId)
+{
+    const auto contact = m_contacts.find(contactId);
+    const bool groupExists =
+        std::any_of(m_groups.cbegin(), m_groups.cend(),
+                    [groupId](const auto& group) { return group.id == groupId; });
+    if (contact == m_contacts.end() || !groupExists || contact->groupId == groupId) {
+        return;
+    }
+    contact->groupId = groupId;
     emit contactChanged(*contact);
 }
 

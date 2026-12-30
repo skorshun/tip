@@ -8,7 +8,7 @@ class ContactFilterModel : public QSortFilterProxyModel
     Q_OBJECT
 
 public:
-    using QSortFilterProxyModel::QSortFilterProxyModel;
+    explicit ContactFilterModel(QObject* parent = nullptr);
 
     void setHideOffline(bool hide);
 

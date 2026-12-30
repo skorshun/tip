@@ -20,16 +20,11 @@ int main(int argc, char* argv[])
     const QDir output(app.arguments().value(1, "."));
     ThemeManager themes;
     FakeChatService service;
-    ContactListWindow contactList(themes);
+    ContactListWindow contactList(service, themes);
     ChatWindow chatWindow(service, themes);
 
-    QObject::connect(&service, &ChatService::contactChanged, &contactList,
-                     &ContactListWindow::updateContact);
-    QObject::connect(&service, &ChatService::connectionStateChanged, &contactList,
-                     &ContactListWindow::setConnectionState);
-    QObject::connect(&service, &ChatService::contactsLoaded, &contactList,
+    QObject::connect(&service, &ChatService::contactsLoaded, &chatWindow,
                      [&](const QList<Contact>& contacts) {
-                         contactList.setContacts(contacts);
                          chatWindow.openChat(contacts.at(1));
                          chatWindow.openChat(contacts.at(0));
                      });
