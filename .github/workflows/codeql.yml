@@ -1,0 +1,29 @@
+name: Безопасность
+
+# Глубокий поиск уязвимостей. Работает в фоне: после слияния и раз в неделю.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: c-cpp
+          build-mode: none
+
+      - uses: github/codeql-action/analyze@v4

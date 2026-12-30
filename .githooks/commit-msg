@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Проверяет заголовок коммита: https://www.conventionalcommits.org/en/v1.0.0/
+title=$(head -1 "$1")
+
+case "$title" in
+    "Merge "*|"Revert "*|"fixup! "*|"squash! "*) exit 0 ;;
+esac
+
+types='feat|fix|docs|refactor|perf|test|style|build|ci|chore|revert'
+if ! [[ "$title" =~ ^($types)(\([a-z0-9-]+\))?!?:\ [^A-Z\ ].*[^.]$ ]]; then
+    echo "Заголовок коммита не по правилам: $title"
+    echo "Нужно так: feat(ui): add unread counter to chat tabs"
+    echo "Типы: ${types//|/, }"
+    exit 1
+fi
+if [ ${#title} -gt 72 ]; then
+    echo "Заголовок длиннее 72 символов: ${#title}"
+    exit 1
+fi

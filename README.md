@@ -51,6 +51,7 @@ ctest --preset debug
 | Понять, как всё устроено | [Архитектура](docs/architecture.md) |
 | Разобраться в коде, не зная Qt | [Экскурсия по коду](docs/code-tour.md) |
 | Сделать свою тему | [Темы](docs/themes.md) |
+| Проверить код перед push | [Качество и безопасность](docs/quality.md) |
 | Узнать, почему решили именно так | [ADR](docs/adr/README.md) |
 
 Полный список: [docs/README.md](docs/README.md).

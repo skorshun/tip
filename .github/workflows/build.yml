@@ -28,7 +28,7 @@ jobs:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Системные пакеты Linux
         if: runner.os == 'Linux'
@@ -38,21 +38,21 @@ jobs:
 
       - name: Компилятор Windows
         if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
 
       - name: Ninja
-        uses: seanmiddleditch/gha-setup-ninja@v6
+        uses: seanmiddleditch/gha-setup-ninja@3b1f8f94a2f8254bd26914c4ab9474d4f0015f67 # v6
 
       # Для Python 3.15 на Windows пока нет готовых пакетов, нужных установщику Qt.
       - name: Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.14'
 
       # aqtinstall 3.3.0 не находит Qt 6.12 для Windows, исправление есть только в master.
       # Когда выйдет версия новее 3.3.0, строку aqtsource нужно убрать.
       - name: Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: '6.12.*'
           cache: true
@@ -60,10 +60,55 @@ jobs:
           aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
       - name: Настройка
-        run: cmake --preset release
+        run: cmake --preset release -DTIP_WERROR=ON
 
       - name: Сборка
         run: cmake --build --preset release
 
       - name: Тесты
         run: ctest --preset release
+
+  # Линтер, формат и ошибки памяти. Идёт одновременно со сборкой, поэтому ждать дольше не приходится.
+  quality:
+    name: качество
+    runs-on: ubuntu-latest
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Системные пакеты
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang clang-tidy libgl1-mesa-dev libxkbcommon-dev libfontconfig1 libdbus-1-3
+
+      - name: Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      # Версия та же, что в Homebrew: разные версии форматируют по-разному.
+      - name: Формат кода
+        run: |
+          pip install clang-format==23.1.8
+          scripts/format.sh --check
+
+      - name: Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: '6.12.*'
+          cache: true
+          setup-python: false
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+
+      - name: Сборка с AddressSanitizer
+        run: |
+          cmake --preset debug -DTIP_WERROR=ON
+          cmake --build --preset debug
+
+      - name: Тесты и утечки памяти
+        run: ctest --preset debug
+
+      - name: Линтер
+        run: scripts/lint.sh
