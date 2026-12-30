@@ -9,9 +9,14 @@ export QT_QPA_PLATFORM=offscreen
 pids=()
 for test in build/release/tests/tst_*; do
     [ -x "$test" ] && [ -f "$test" ] || continue
-    ( leaks --quiet --atExit -- "$test" > "$test.leaks.log" 2>&1 \
-        && echo "ок       $(basename "$test")" \
-        || { echo "УТЕЧКА   $(basename "$test"), подробности: $test.leaks.log"; exit 1; } ) &
+    (
+        if leaks --quiet --atExit -- "$test" > "$test.leaks.log" 2>&1; then
+            echo "ок       $(basename "$test")"
+        else
+            echo "УТЕЧКА   $(basename "$test"), подробности: $test.leaks.log"
+            exit 1
+        fi
+    ) &
     pids+=($!)
 done
 failed=0

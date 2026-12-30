@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Общее для скриптов: подключается через source.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
